@@ -30,6 +30,19 @@ make download
 To keep the drops elsewhere, set `RAW_DIR` for both commands. When Phase 2 opens, `make download DROP=2` adds days
 5-7 to the same folder. Delete `.cache/` once you have both drops.
 
+### Drop 1 day split
+
+The default `site` slice contains 10,700,770 impressions across the four files below.
+
+| Day | File | Impressions | Used for |
+|---|---|---:|---|
+| 1 | `20141021.csv.gz` | 2,590,484 | Historical counts |
+| 2 | `20141022.csv.gz` | 3,227,169 | Build day-2 stats from day 1 and use day 2 as later history |
+| 3 | `20141023.csv.gz` | 2,644,413 | Tune `k` and `alpha` using history from days 1–2 |
+| 4 | `20141024.csv.gz` | 2,238,704 | Final evaluation using history from days 1–3 |
+
+### Make targets
+
 | Target | What it does |
 |---|---|
 | `make download` | writes the slice of drop `DROP` (1 by default) to `RAW_DIR` (`drops/` by default) |

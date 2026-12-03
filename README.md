@@ -72,29 +72,23 @@ Day-4 clicks enter only the final NCE, and the feature function receives impress
 
 ---
 
-The rest of this file describes the starter repository. Keep it: the Phase 2 pull updates it.
-
 ## Setup
 
-1. Create an empty private repository, then clone the starter and point it at yours. The starter stays as the
-   `upstream` remote, since the Phase 2 parts are added to it when Phase 2 opens:
-   ```bash
-   git clone <starter repository URL> mini-ctr && cd mini-ctr
-   git remote rename origin upstream
-   git remote add origin <your private repository URL>
-   git push -u origin master
-   ```
-   When Phase 2 opens, `git pull --no-rebase upstream master` merges its parts into your history. Phase 2 adds files
-   and changes the Makefile, the compose file, the requirements and this README, so the pull can conflict where you
-   changed those too. Keep your parts and take the new ones.
-2. In `params.yaml`, set `student_id` to yours, in quotes. Keep the other values, including `slice: site`,
-   except that you may add key types to `stats.key_types`.
-   Registration, the last step of `make train`, refuses the placeholder `student_id`.
-3. Run `make test`. The first run builds the image `mini-ctr-pipeline:local`, which takes a few minutes. Later runs
-   reuse it; it is rebuilt only when `requirements.txt`, `docker/pipeline.Dockerfile` or `BASE_IMAGE` changes. On the
-   untouched starter, every test that reaches a `TODO(student)` fails with its `NotImplementedError`, and the others
-   pass. If the build fails on a blocked network, set up the mirrors below first. On Linux, add yourself to the
-   `docker` group rather than running `sudo make`, which writes files owned by root.
+Clone the course repository and add the course starter as `upstream` to receive future phase releases.
+
+```bash
+git clone https://github.com/amiraghabozorgi/mlsd-phase1.git
+cd mlsd-phase1
+git remote add upstream https://github.com/AlisaLC/mlsd-phase1.git
+make test
+```
+
+`make test` builds the `mini-ctr-pipeline:local` image on the first run. Subsequent runs reuse it until
+`requirements.txt`, `docker/pipeline.Dockerfile`, or `BASE_IMAGE` changes. Use the mirror settings below if
+the image build cannot reach its package sources.
+
+When the course releases the Phase 2 starter, run `git pull --no-rebase upstream master` on your Phase 2
+working branch. Review merge conflicts in shared files such as the Makefile and Compose configuration.
 
 If Docker Hub, Debian or PyPI is blocked or slow on your network, configure a registry mirror for Docker
 (`registry-mirrors` in `/etc/docker/daemon.json` on Linux, Settings > Docker Engine in Docker Desktop), and export
@@ -158,18 +152,18 @@ RAW_DIR ──(mounted at data/raw)──> ingest ──> data/clean/day=*/ ─�
   so other containers can load models from `models:/ctr-<student_id>@champion`.
 - Commit `dvc.lock` and `metrics/p1.json` after `make train` on your real drops, not on `synth-raw`.
 
-## Before you tag
+## Reproducing the tagged submission
 
-Check that a clean machine can rebuild everything from what you pushed:
+Run the commands below from the original checkout. Set `RAW_DIR` to the directory containing the four
+real Drop 1 files.
 
 ```bash
-git push origin master
-make down                     # the check starts its own MLflow on the same port
-git clone <your repository> ../mini-ctr-check && cd ../mini-ctr-check
-RAW_DIR=../mini-ctr/drops make train    # your drops, from the original clone
+make down
+git clone --branch p1 https://github.com/amiraghabozorgi/mlsd-phase1.git ../mlsd-phase1-p1-check
+cd ../mlsd-phase1-p1-check
+make train RAW_DIR=/absolute/path/to/drops
 ```
 
-A fresh clone has no DVC cache, no `mlflow.db` and no outputs, which is the state the grading machine starts from.
-Its `metrics/p1.json` should match the one you committed to about 1e-4. Then run `make down` there and delete the
-folder. After `git tag p1 && git push origin p1`, repeat the check with `git checkout p1` after the `cd`: grading
-checks out only the tag.
+The fresh checkout rebuilds the DVC outputs and the MLflow registry. Compare the rebuilt
+`metrics/p1.json` with the tagged value using the course tolerance of `1e-4`. Run `make down` when the
+check is complete.

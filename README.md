@@ -63,6 +63,17 @@ The default `site` slice contains 10,700,770 impressions across the four files b
 The MLflow UI is at <http://localhost:5000> while MLflow runs. If port 5000 is taken (macOS uses it for AirPlay),
 set another one, such as `export MLFLOW_PORT=5050`.
 
+## Phase 1 results
+
+The day-3 grid search selected `k = 3` and `alpha = 10`. The baseline achieved an NCE of
+`0.9293911298270519` on all 2,238,704 day-4 impressions. `metrics/p1.json` records that value under
+`baseline_nce_day4`.
+
+After `make train`, open `ctr-401100047` in MLflow and check the version with the `champion` alias.
+Its source run in the `mini-ctr` experiment records `k`, `alpha`, `publisher_col`, and the two daily NCE scores.
+The `git_commit` tag identifies the source commit. The `data_hash` tag matches the hash of `data/clean`
+under the `ingest` stage in `dvc.lock`.
+
 ## Design
 
 **Prediction and consumer.** For each mobile-web ad impression, the model estimates the probability of a click

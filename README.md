@@ -1,7 +1,6 @@
 # Mini-CTR
 
-- Name: TODO
-- Student ID: TODO (also in `params.yaml`)
+**Amir Mohammad Aghabozorgi** · Student ID `401100047`
 
 ## How to run
 
@@ -14,6 +13,10 @@ Desktop: Settings > Resources; WSL2: `memory=` in `%UserProfile%\.wslconfig`).
 make download    # the site slice of drop 1 into drops/, one YYYYMMDD.csv.gz per day
 make train
 ```
+
+If the four daily files are already available, run `make train RAW_DIR=/path/to/drops`. After training,
+`metrics/p1.json` reports the day-4 NCE, and `models:/ctr-401100047@champion` resolves to the registered
+baseline. Use `make test` to run the public tests.
 
 `make download` writes the slice set in `params.yaml` (`site` in Phase 1). It downloads Avazu once
 (1.3 GB, about 7 minutes at 3 MB/s, resumed if interrupted) into `.cache/`, then writes the days, which takes a
@@ -49,7 +52,23 @@ set another one, such as `export MLFLOW_PORT=5050`.
 
 ## Design
 
-TODO: at most one page, answering the three questions of the handout's Design section.
+**Prediction and consumer.** For each mobile-web ad impression, the model estimates the probability of a click
+using the publisher and device model available at impression time. The ad server uses the probability to rank
+and price ads. A well-calibrated probability of 3% corresponds to about three clicks per 100 comparable impressions.
+
+**Evaluation metric.** Normalized cross-entropy divides the model's log loss by the log loss of predicting the
+evaluation day's observed CTR for every row. An NCE of 1 ties that constant predictor. Lower values are better.
+Log loss rewards probabilities that agree with the observed outcomes and strongly penalizes confident errors.
+AUC measures ranking and gives the same score after any strictly increasing transformation of the predictions.
+Accuracy depends on a threshold and can favor predicting no clicks when clicks are infrequent.
+
+**Historical CTR and leakage.** Each `stats/day=d` partition contains integer impression and click counts for
+the global key, publisher, device model and hour of day. It reads only clean partitions dated strictly before
+`d`. Days 2, 3 and 4 therefore use history from days 1, 1–2 and 1–3, respectively. The shared feature function
+looks up counts from the matching partition and smooths each rate toward that partition's global CTR. The model
+uses the publisher rate if its count reaches `k`, then the device rate if its count reaches `k`, then the global
+CTR. Missing and unseen keys have zero historical impressions. Grid search for `k` and `alpha` uses day 3.
+Day-4 clicks enter only the final NCE, and the feature function receives impression fields without `click`.
 
 ---
 
@@ -96,9 +115,8 @@ Set `BASE_IMAGE` only to pull the same Python image from another registry: the s
 
 ## What you write
 
-Every part you write raises `NotImplementedError("TODO(student): ...")` until you do, so `make test` and
-`make train` name the file and function of the first missing part they reach. Most tests build the synthetic data
-through ingest and stats first, so write the parts in the order of the table.
+The table maps the implementation to the grading areas. Most public tests build a synthetic drop through ingest
+and stats before they exercise the other modules.
 
 | Where | What | Graded in |
 |---|---|---|

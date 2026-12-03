@@ -48,15 +48,26 @@ def parse_types(raw: pl.DataFrame) -> pl.DataFrame:
     typed = raw.with_columns(pl.col(column).cast(pl.Int64, strict=False) for column in INT_COLUMNS)
     for column in INT_COLUMNS:
         # A null after the cast where the file had a value: that value is not an integer.
-        not_integers = raw.filter(typed[column].is_null() & raw[column].is_not_null())[column]
+        values = raw[column]
+        not_integers = values.filter(typed[column].is_null() & values.is_not_null())
         if len(not_integers) > 0:
             raise ValueError(f"column {column}: {len(not_integers)} values are not integers, e.g. {not_integers[0]!r}")
+    hours = raw["hour"]
+    if hours.dtype == pl.String:
+        malformed = hours.filter(hours.str.contains(r"^[0-9]{8}$").not_())
+        if not malformed.is_empty():
+            raise ValueError(f"column hour: expected eight digits (YYMMDDHH), e.g. found {malformed[0]!r}")
     return typed
 
 
 def check_day(typed: pl.DataFrame, day: int) -> None:
     """Raises ValueError saying what failed unless every `hour` is a valid YYMMDDHH on `day` (YYYYMMDD)."""
-    raise NotImplementedError("TODO(student): src/ingest/schema.py check_day")
+    # list_day_files has already parsed the filename as a calendar date.
+    first_hour = (day - 20_000_000) * 100
+    hours = typed["hour"]
+    invalid = hours.filter(~hours.is_between(first_hour, first_hour + 23).fill_null(False))
+    if not invalid.is_empty():
+        raise ValueError(f"column hour: expected YYMMDDHH on {day} with HH in 00–23, e.g. found {invalid[0]!r}")
 
 
 def validate(raw: pl.DataFrame, day: int) -> pl.DataFrame:

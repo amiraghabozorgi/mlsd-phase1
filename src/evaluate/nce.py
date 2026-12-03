@@ -12,10 +12,11 @@ from src.train.model import load_model
 from ta_kit import RAW_COLUMNS, nce
 
 
-def load_scored_day(day: int) -> tuple[pd.DataFrame, np.ndarray]:
+def load_scored_day(day: int, *, columns: list[str] | None = None) -> tuple[pd.DataFrame, np.ndarray]:
     """The raw columns of a day to score, without `click` (what the service will receive), and the clicks."""
+    selected = RAW_COLUMNS if columns is None else columns
     # The clicks are read on their own: dropping `click` from a full read would copy the whole day in memory.
-    raw = read_clean_day(day=day, columns=[column for column in RAW_COLUMNS if column != "click"])
+    raw = read_clean_day(day=day, columns=[column for column in selected if column != "click"])
     return raw, read_clean_day(day=day, columns=["click"])["click"].to_numpy()
 
 
@@ -29,10 +30,10 @@ def check_predictions(predictions: np.ndarray | list[float], n_rows: int) -> np.
     return predictions
 
 
-def evaluate(model_dir: Path, day: int) -> float:
+def evaluate(model_dir: Path, day: int, *, columns: list[str] | None = None) -> float:
     """NCE on every row of `day`, of the model saved in model_dir, loaded the way the registry will serve it."""
     model, feature_params = load_model(model_dir)
-    raw, y = load_scored_day(day)
+    raw, y = load_scored_day(day, columns=columns)
     features = build_features(raw=raw, stats=read_stats_day(day), params=feature_params)
     return nce(y, check_predictions(predictions=model.predict(features), n_rows=len(y)))
 

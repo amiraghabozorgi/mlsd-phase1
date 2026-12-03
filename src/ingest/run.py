@@ -13,7 +13,11 @@ from ta_kit import list_day_files, read_day
 
 def add_time_columns(typed: pl.DataFrame) -> pl.DataFrame:
     """Adds `day` (Int32, YYYYMMDD, e.g. 20141021) and `hour_of_day` (Int8, 0-23), parsed from `hour` (YYMMDDHH)."""
-    raise NotImplementedError("TODO(student): src/ingest/run.py add_time_columns")
+    hour = pl.col("hour")
+    return typed.with_columns(
+        (20_000_000 + hour // 100).cast(pl.Int32).alias("day"),
+        (hour % 100).cast(pl.Int8).alias("hour_of_day"),
+    )
 
 
 def ingest(raw_root: Path, clean_root: Path) -> None:

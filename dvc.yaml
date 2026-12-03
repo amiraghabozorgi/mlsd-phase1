@@ -18,6 +18,9 @@ stages:
       - data/clean
       - src/stats
       - src/common
+      - ta_kit/__init__.py
+      - ta_kit/drops.py
+      - ta_kit/metrics.py
     params:
       - slice
       - stats

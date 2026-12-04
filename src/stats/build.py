@@ -7,9 +7,10 @@ from pathlib import Path
 
 import polars as pl
 
-from src.common.io import CLEAN_ROOT, STATS_ROOT, STATS_SCHEMA, read_clean_day, write_stats
+from src.common.io import CLEAN_ROOT, STATS_ROOT, STATS_SCHEMA, day_dir, write_stats
 from src.common.params import load_params, publisher_column
 from ta_kit import RAW_COLUMNS
+from ta_kit.drops import APP_SITE_ID
 
 
 def compute_stats(clean_root: Path, day: int, key_types: list[str], publisher_col: str) -> pl.DataFrame:
@@ -63,11 +64,14 @@ def build_stats(clean_root: Path, stats_root: Path, params: dict) -> None:
     missing = sorted(set(days_before(first=clean_days[0], end=max(stats_days))) - set(clean_days))
     if len(missing) > 0:
         sys.exit(f"{clean_root}: clean days {missing} are missing; is every day of the drop in RAW_DIR?")
-    first_day = stats_days[0]
     publisher_col = publisher_column(params)
-    # A drop of the other slice has one placeholder value in the publisher column: `slice` is wrong in params.yaml.
-    if read_clean_day(day=first_day, root=clean_root, columns=[publisher_col])[publisher_col].nunique() == 1:
-        sys.exit(f"{publisher_col} has one value on {first_day}: is `slice` in params.yaml site, as Phase 1 asks?")
+    # Use the same traffic marker as the downloader on the earliest history partition.
+    history_day = clean_days[0]
+    history_file = day_dir(root=clean_root, day=history_day) / "part.parquet"
+    expected_app = params["slice"] == "app"
+    is_app = pl.col("site_id").eq(APP_SITE_ID)
+    if pl.scan_parquet(history_file, hive_partitioning=False).select(is_app.ne(expected_app).any()).collect().item():
+        sys.exit(f"{history_file} contains a different traffic slice: is `slice` in params.yaml correct?")
     shutil.rmtree(stats_root, ignore_errors=True)
     for day in stats_days:
         stats = compute_stats(

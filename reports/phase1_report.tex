@@ -44,7 +44,7 @@
 \newcommand{\tabletitle}[1]{%
   \par\addvspace{6pt}\noindent{\small\sffamily\bfseries\color{Accent}#1}\par\nobreak}
 \newcommand{\sourcepath}[2]{%
-  \href{https://github.com/amiraghabozorgi/mlsd-phase1/blob/p1/#1}{#2}}
+  \href{https://github.com/amiraghabozorgi/mlsd-phase1/blob/3334732ab720fbe2ca6e8a9be6eaa73f8a41408e/#1}{#2}}
 
 \lstset{
   basicstyle=\small\ttfamily,
@@ -69,7 +69,7 @@
 {\large\sffamily\color{Accent} Historical click-through rate and the registered baseline\par}
 \vspace{3mm}
 {\sffamily\bfseries Amir Mohammad Aghabozorgi} \enspace Student ID \code{401100047}\par
-{\small\color{Muted} Verified revision \code{p1} \enspace
+{\small\color{Muted} Verified reference revision \enspace
  \href{https://github.com/amiraghabozorgi/mlsd-phase1/commit/3334732ab720fbe2ca6e8a9be6eaa73f8a41408e}{\code{3334732}}}
 
 \vspace{2mm}
@@ -239,7 +239,7 @@ and the lineage tags below.
 
 \begin{tabularx}{\linewidth}{@{}lX@{}}
 \toprule
-Field & Value verified from \code{p1} \\
+Field & Value in the verified reference run \\
 \midrule
 Model URI & \nolinkurl{models:/ctr-401100047@champion} \\
 \code{git\_commit} & \nolinkurl{3334732ab720fbe2ca6e8a9be6eaa73f8a41408e} \\
@@ -250,22 +250,26 @@ Model URI & \nolinkurl{models:/ctr-401100047@champion} \\
 The data hash is the MD5 directory hash of the \nolinkurl{data/clean} output
 of the ingest stage in \sourcepath{dvc.lock}{\code{dvc.lock}}.
 
-\subhead{Run from a clean checkout}
-On a Docker Compose v2 host, clone the \code{p1} tag and use either the downloaded
-Drop~1 files or a directory containing those files.
+\subhead{Check the candidate before tagging}
+Use the \href{https://github.com/amiraghabozorgi/mlsd-phase1/blob/master/README.md#phase-1-delivery-checks}{delivery checks in the README}
+to build and train from a fresh clone of the exact candidate commit. The course
+gives \code{make train} 15 minutes after the image build. For an existing
+submission, run the same check from a fresh \code{p1} checkout.
 \begin{lstlisting}
+make down
 git clone --branch p1 https://github.com/amiraghabozorgi/mlsd-phase1.git
 cd mlsd-phase1
+make image
 make test
 make download
-make train
+time make train
 make down
 \end{lstlisting}
 For existing files, use \code{make train RAW\_DIR=/absolute/path/to/drops}
 in place of \code{make download} and \code{make train}.
 
 \subhead{Verification scope}
-The clean tagged checkout passed all 58 public tests.
+All 58 public tests and the single-publisher regression passed in the delivery review.
 On the full raw files, a fresh DVC rebuild and an HTTP MLflow server using
 the pinned Python 3.11.18 environment reproduced the recorded score when
 \code{champion} was loaded and scored on day~4.

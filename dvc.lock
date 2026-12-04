@@ -51,8 +51,8 @@ stages:
       nfiles: 3
     - path: src/stats
       hash: md5
-      md5: f9e67f1ab8989bcbe8239be89c083bb1.dir
-      size: 4056
+      md5: 62a0a963ea0454e3e518dd22925373d2.dir
+      size: 4227
       nfiles: 2
     - path: ta_kit/__init__.py
       hash: md5
@@ -157,6 +157,6 @@ stages:
       size: 46
     - path: models/baseline
       hash: md5
-      md5: 6aa6543cbe12da262e53f8a8b45a09c9.dir
-      size: 3427
+      md5: 5dca83be79914868b3dcfdf03161e115.dir
+      size: 3379
       nfiles: 7

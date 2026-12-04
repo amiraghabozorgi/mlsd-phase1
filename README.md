@@ -176,18 +176,39 @@ RAW_DIR ──(mounted at data/raw)──> ingest ──> data/clean/day=*/ ─�
   so other containers can load models from `models:/ctr-<student_id>@champion`.
 - Commit `dvc.lock` and `metrics/p1.json` after `make train` on your real drops, not on `synth-raw`.
 
-## Reproducing the tagged submission
+## Phase 1 delivery checks
 
-Run the commands below from the original checkout. Set `RAW_DIR` to the directory containing the four
-real Drop 1 files.
+The course grades the `p1` tag in the private repository. The candidate must contain the pipeline,
+`dvc.lock`, `metrics/p1.json`, and the `Design` section above. The
+[report PDF](reports/phase1_report.pdf) and [LaTeX source](reports/phase1_report.tex) give the full results.
+
+### Before publishing the tag
+
+Push the candidate commit to `master` and run the commands below from the original checkout.
+The fresh clone starts without a DVC cache or MLflow database. Use the four real Drop 1 `site` files.
 
 ```bash
 make down
-git clone --branch p1 https://github.com/amiraghabozorgi/mlsd-phase1.git ../mlsd-phase1-p1-check
-cd ../mlsd-phase1-p1-check
-make train RAW_DIR=/absolute/path/to/drops
+git clone https://github.com/amiraghabozorgi/mlsd-phase1.git ../mlsd-phase1-delivery-check
+cd ../mlsd-phase1-delivery-check
+git checkout --detach origin/master
+git rev-parse HEAD
+make image
+make test
+time make train RAW_DIR=/absolute/path/to/drops
+git show HEAD:metrics/p1.json
+cat metrics/p1.json
 ```
 
-The fresh checkout rebuilds the DVC outputs and the MLflow registry. Compare the rebuilt
-`metrics/p1.json` with the tagged value using the course tolerance of `1e-4`. Run `make down` when the
-check is complete.
+- The grading limit for `make train` is 15 minutes after the separate image build.
+- Check that the run scores all 2,238,704 day-4 impressions. Its NCE must be below 1 and within
+  `1e-4` of the committed value. Grading also compares it with the course reference score.
+- Check that the statistics for days 2, 3 and 4 count only their earlier raw days.
+  Resolve `models:/ctr-401100047@champion` in MLflow and score it on day 4.
+  The run's `git_commit` must identify the checked commit. Its `data_hash` must match the MD5 directory
+  hash of `data/clean` in `dvc.lock`.
+- Test the wrong-date `hour` case and the wrong-type case with `make data` in separate clean checkouts.
+  Each must fail within five minutes, name the file and column, and leave no partial clean output.
+
+Run `make down` after examining the run. Push `p1` at the reviewed commit by the course deadline,
+then repeat the clean-checkout training run with `git clone --branch p1`.

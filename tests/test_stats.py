@@ -6,7 +6,7 @@ import pandas as pd
 import polars as pl
 import pytest
 
-from src.common.io import CLEAN_ROOT, STATS_SCHEMA, read_clean_day, read_stats_day, write_stats
+from src.common.io import CLEAN_ROOT, STATS_SCHEMA, day_dir, read_clean_day, read_stats_day, write_stats
 from src.common.params import publisher_column
 from src.stats.build import build_stats
 from tests.synthetic import DAYS
@@ -89,6 +89,22 @@ def test_build_stats_stops_on_the_other_slice(in_workdir, params, tmp_path):
     other_slice = "app" if params["slice"] == "site" else "site"
     with pytest.raises(SystemExit, match="is `slice` in params.yaml"):
         build_stats(clean_root=CLEAN_ROOT, stats_root=tmp_path / "stats", params={**params, "slice": other_slice})
+
+
+def test_build_stats_accepts_a_single_publisher(in_workdir, params, tmp_path):
+    clean_root = tmp_path / "clean"
+    stats_root = tmp_path / "stats"
+    shutil.copytree(src=CLEAN_ROOT, dst=clean_root)
+    column = publisher_column(params)
+    first_day, first_stats_day = DAYS[:2]
+    for day in (first_day, first_stats_day):
+        path = day_dir(root=clean_root, day=day) / "part.parquet"
+        rows = pl.read_parquet(path)
+        rows.with_columns(pl.lit(rows[column][0]).alias(column)).write_parquet(path)
+
+    build_stats(clean_root=clean_root, stats_root=stats_root, params=params)
+    publisher_stats = read_stats_day(first_stats_day, root=stats_root).query("key_type == 'publisher'")
+    assert publisher_stats["imps"].tolist() == [len(read_clean_day(first_day, root=clean_root))]
 
 
 @pytest.mark.parametrize(

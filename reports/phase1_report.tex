@@ -1,0 +1,279 @@
+% Build from this directory with latexmk -pdf phase1_report.tex or tectonic phase1_report.tex.
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper,margin=22mm,top=23mm,bottom=22mm,headheight=15pt]{geometry}
+\usepackage{amsmath,booktabs,tabularx,xcolor,fancyhdr,listings,hyperref}
+
+\definecolor{Ink}{HTML}{182D3C}
+\definecolor{Accent}{HTML}{006C67}
+\definecolor{Muted}{HTML}{425765}
+\definecolor{Panel}{HTML}{ECF5F4}
+\definecolor{Rule}{HTML}{CCD9DB}
+
+\hypersetup{
+  pdftitle={Mini-CTR Phase 1 Report},
+  pdfauthor={Amir Mohammad Aghabozorgi},
+  pdfsubject={Machine Learning Systems Design},
+  colorlinks=true,
+  linkcolor=Accent,
+  urlcolor=Accent
+}
+\urlstyle{tt}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\bfseries\color{Accent} MINI-CTR}
+\fancyhead[R]{\small\sffamily\color{Muted} Machine Learning Systems Design}
+\fancyfoot[L]{\small\sffamily\color{Muted} Amir Mohammad Aghabozorgi \enspace / \enspace 401100047}
+\fancyfoot[R]{\small\sffamily\color{Muted}\thepage}
+\renewcommand{\headrulewidth}{0.35pt}
+\renewcommand{\footrulewidth}{0.35pt}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\setlength{\tabcolsep}{6pt}
+\renewcommand{\arraystretch}{1.2}
+\setlength{\emergencystretch}{1em}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\subhead}[1]{%
+  \par\addvspace{8pt}\noindent{\sffamily\bfseries\color{Ink}#1}\par\nobreak}
+\newcommand{\reportsection}[1]{%
+  \section{\texorpdfstring{\sffamily\color{Ink}#1}{#1}}}
+\newcommand{\tabletitle}[1]{%
+  \par\addvspace{6pt}\noindent{\small\sffamily\bfseries\color{Accent}#1}\par\nobreak}
+\newcommand{\sourcepath}[2]{%
+  \href{https://github.com/amiraghabozorgi/mlsd-phase1/blob/p1/#1}{#2}}
+
+\lstset{
+  basicstyle=\small\ttfamily,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  backgroundcolor=\color{Panel},
+  frame=single,
+  rulecolor=\color{Rule},
+  framerule=0.4pt,
+  framesep=7pt,
+  xleftmargin=7pt,
+  xrightmargin=7pt,
+  aboveskip=7pt,
+  belowskip=7pt
+}
+
+\begin{document}
+\vspace*{3mm}
+{\sffamily\bfseries\color{Ink}\fontsize{31}{35}\selectfont Phase 1 report\par}
+\vspace{2mm}
+{\large\sffamily\color{Accent} Historical click-through rate and the registered baseline\par}
+\vspace{3mm}
+{\sffamily\bfseries Amir Mohammad Aghabozorgi} \enspace Student ID \code{401100047}\par
+{\small\color{Muted} Verified revision \code{p1} \enspace
+ \href{https://github.com/amiraghabozorgi/mlsd-phase1/commit/3334732ab720fbe2ca6e8a9be6eaa73f8a41408e}{\code{3334732}}}
+
+\vspace{2mm}
+\begingroup
+\setlength{\fboxsep}{10pt}
+\noindent\colorbox{Panel}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{%
+  \sffamily\color{Ink}\textbf{Day-4 NCE}\enspace
+  \textbf{0.9293911298270519} across all 2,238,704 impressions.}}
+\endgroup
+
+\reportsection{Task and inputs}
+
+Mini-CTR estimates the probability that a mobile-web ad impression will produce a click.
+The ad server uses the probability to rank and price candidate ads. A well-calibrated
+prediction of 3\% corresponds to about three clicks per 100 comparable impressions.
+
+The pipeline uses the \code{site} slice of Avazu Drop~1. Each file contains a single
+calendar day, and the publisher for this slice is \code{site\_id}.
+
+\tabletitle{Drop 1 input counts and day roles}
+\begin{tabularx}{\linewidth}{@{}lrrX@{}}
+\toprule
+Date & Impressions & Clicks & Role \\
+\midrule
+2014-10-21 & 2,590,484 & 521,491 & Day 1. History only. \\
+2014-10-22 & 3,227,169 & 550,096 & Day 2. Build statistics from day 1 and add day 2 to later history. \\
+2014-10-23 & 2,644,413 & 533,570 & Day 3. Select hyperparameters using days 1--2 as history. \\
+2014-10-24 & 2,238,704 & 468,537 & Day 4. Evaluate using days 1--3 as history. \\
+\midrule
+\textbf{Total} & \textbf{10,700,770} & \textbf{2,073,694} & \\
+\bottomrule
+\end{tabularx}
+
+\subhead{Input validation}
+The ingest stage reads \nolinkurl{YYYYMMDD.csv.gz} files with Polars. It checks the
+expected columns, integer fields, non-null fields and binary \code{click} values.
+The \code{id} column stays a string. Each \code{hour} must have eight digits in
+\code{YYMMDDHH} format, match the file date and specify an hour from 00 to 23.
+The stage adds \code{day} as \code{Int32} and \code{hour\_of\_day} as \code{Int8}.
+Validated rows go to \nolinkurl{data/clean/day=YYYYMMDD/part.parquet}.
+The stage publishes the directory after every input file passes validation.
+
+Two checks on copies of the real day-4 file supplied an \code{hour} from the wrong
+date and a non-integer \code{C14}, respectively. Each failed with an error naming
+the file and offending column before any clean partition was published.
+
+\clearpage
+\reportsection{Historical features and baseline}
+
+For a prediction on calendar day \(d\), the statistics describe impressions from days
+strictly earlier than \(d\). For a key type \(t\) and key value \(v\), the stage computes
+\begin{align*}
+  n_d(t,v) &= \sum_{i:\,\mathrm{day}_i<d}
+     \mathbf{1}\{\mathrm{key}_t(i)=v\}, \\
+  c_d(t,v) &= \sum_{i:\,\mathrm{day}_i<d}
+     y_i\,\mathbf{1}\{\mathrm{key}_t(i)=v\}.
+\end{align*}
+Here \(y_i=1\) indicates a click. A partition contains one row per observed
+\((t,v)\) pair. Its columns are \code{day}, \code{key\_type}, \code{key},
+\code{imps} and \code{clicks}. The day is an \code{Int32}, the keys are strings
+and both counts are \code{Int64}.
+
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Key type & Key value \\
+\midrule
+\code{global} & \code{all} across eligible impressions \\
+\code{publisher} & The impression's \code{site\_id} \\
+\code{device\_model} & The impression's \code{device\_model} \\
+\code{hour\_of\_day} & The hour encoded as a string from \code{0} to \code{23} \\
+\bottomrule
+\end{tabularx}
+
+\tabletitle{Historical totals recorded in the statistics partitions}
+\begin{tabularx}{\linewidth}{@{}lXrrr@{}}
+\toprule
+Scored day & Eligible days & Impressions & Clicks & Rows \\
+\midrule
+2 & 1 & 2,590,484 & 521,491 & 7,679 \\
+3 & 1--2 & 5,817,653 & 1,071,587 & 8,855 \\
+4 & 1--3 & 8,462,066 & 1,605,157 & 9,440 \\
+\bottomrule
+\end{tabularx}
+
+\subhead{Smoothing and backoff}
+The global historical CTR is \(\pi_d=c_d(\text{global},\text{all})/
+n_d(\text{global},\text{all})\). The shared feature function uses \(\alpha\)
+pseudo-impressions at that CTR to shrink each key estimate toward \(\pi_d\).
+\[
+  s_d(t,v)=\frac{c_d(t,v)+\alpha\pi_d}{n_d(t,v)+\alpha}.
+\]
+The baseline uses the smoothed publisher CTR when its historical count is at least \(k\).
+Otherwise it tries the smoothed device-model CTR at the same threshold.
+If both counts fall below \(k\), it predicts \(\pi_d\). An unseen, missing or malformed
+publisher or device key receives zero historical impressions and the global rate.
+The hour-of-day counts are available in the statistics table. The baseline uses the
+publisher and device-model features to make its predictions.
+
+\subhead{Temporal separation}
+Each impression uses the statistics partition for its scoring day.
+Counts in that partition come exclusively from earlier days.
+The scorer passes impression fields to the feature function and keeps the labels
+for evaluation. The day-4 labels enter the NCE calculation after the predictions
+have been produced.
+
+\clearpage
+\reportsection{Evaluation and results}
+
+\subhead{Tuning protocol}
+The baseline evaluates the 20 combinations of
+\(k\in\{1,3,10,30,100\}\) and \(\alpha\in\{3,10,30,100\}\) on day~3.
+It minimizes day-3 normalized cross-entropy, breaking an exact tie by smaller \(k\)
+and then by smaller \(\alpha\). The selected settings were \(k=3\) and \(\alpha=10\).
+Day~4 serves as the holdout for those settings.
+
+\subhead{Normalized cross-entropy}
+For the scored day, let \(N\) be the number of impressions, \(y_i\) their binary
+labels, \(p_i\) their estimated probabilities and \(\bar y=N^{-1}\sum_i y_i\)
+the day's observed CTR. The function \code{ta\_kit.nce} computes
+\[
+ \operatorname{NCE}
+ =
+ \frac{-\dfrac{1}{N}\sum_{i=1}^{N}
+       \bigl[y_i\log p_i+(1-y_i)\log(1-p_i)\bigr]}
+      {-\bar y\log\bar y-(1-\bar y)\log(1-\bar y)}.
+\]
+The implementation clips the predictions to \([10^{-15},\,1-10^{-15}]\)
+before taking logarithms. An NCE of 1 ties the constant predictor that uses
+\(\bar y\) for every row. Lower values indicate lower log loss relative to
+that reference.
+
+The ad server needs probabilities it can use for pricing. Log loss penalizes
+confident errors and rewards accurate probability estimates. AUC measures the
+ordering of predictions and is invariant to strictly increasing transformations.
+Accuracy depends on a chosen decision threshold and class balance.
+
+\tabletitle{Scores from the saved model}
+\begin{tabularx}{\linewidth}{@{}lXrr@{}}
+\toprule
+Day & Purpose & Impressions & NCE \\
+\midrule
+3 & Hyperparameter selection & 2,644,413 & \code{0.9203632494161547} \\
+4 & Held-out evaluation & 2,238,704 & \code{0.9293911298270519} \\
+\bottomrule
+\end{tabularx}
+
+The held-out log loss was 7.06\% lower than the constant predictor's.
+\sourcepath{metrics/p1.json}{\code{metrics/p1.json}} records the day-4 score as
+\nolinkurl{baseline_nce_day4}. An independent calculation grouped the raw scoring
+rows by publisher and device model, applied the same backoff rule, and reproduced
+the recorded day-4 NCE. A separate aggregation over the raw inputs matched all
+25,974 historical statistics rows across the three partitions.
+The course's reference score was unavailable for comparison.
+
+\clearpage
+\reportsection{Reproducing the submission}
+
+\subhead{Pipeline and registry}
+DVC tracks the \code{ingest}, \code{stats} and \code{baseline} stages.
+The first two produce clean Parquet and historical counts, respectively.
+The baseline stage writes an MLflow PyFunc model to \nolinkurl{models/baseline}
+and the held-out score to \nolinkurl{metrics/p1.json}. The command \code{make train}
+also runs registration after DVC completes. MLflow stores the baseline in the
+\code{mini-ctr} experiment and points the \code{champion} alias to its registered
+version. The run records \(k\), \(\alpha\), the publisher column, both NCE scores
+and the lineage tags below.
+
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Field & Value verified from \code{p1} \\
+\midrule
+Model URI & \nolinkurl{models:/ctr-401100047@champion} \\
+\code{git\_commit} & \nolinkurl{3334732ab720fbe2ca6e8a9be6eaa73f8a41408e} \\
+\code{data\_hash} & \nolinkurl{9fa811bb4ca4448cd2c2b0f8a6bcd560.dir} \\
+\bottomrule
+\end{tabularx}
+
+The data hash is the MD5 directory hash of the \nolinkurl{data/clean} output
+of the ingest stage in \sourcepath{dvc.lock}{\code{dvc.lock}}.
+
+\subhead{Run from a clean checkout}
+On a Docker Compose v2 host, clone the \code{p1} tag and use either the downloaded
+Drop~1 files or a directory containing those files.
+\begin{lstlisting}
+git clone --branch p1 https://github.com/amiraghabozorgi/mlsd-phase1.git
+cd mlsd-phase1
+make test
+make download
+make train
+make down
+\end{lstlisting}
+For existing files, use \code{make train RAW\_DIR=/absolute/path/to/drops}
+in place of \code{make download} and \code{make train}.
+
+\subhead{Verification scope}
+The clean tagged checkout passed all 58 public tests.
+On the full raw files, a fresh DVC rebuild and an HTTP MLflow server using
+the pinned Python 3.11.18 environment reproduced the recorded score when
+\code{champion} was loaded and scored on day~4.
+Docker Compose configuration validation passed. The full rebuild used the
+pinned Python environment because a Docker daemon was unavailable.
+
+{\small\color{Muted}
+Course reference \enspace \textit{Machine Learning Systems Design, Phase 1 project brief},
+Sections 2.2--2.3, 3.2--3.7 and 4.}
+
+\end{document}
